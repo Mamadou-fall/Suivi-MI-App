@@ -1,0 +1,21 @@
+{
+  "name": "Suivi MI",
+  "short_name": "Suivi MI",
+  "description": "Suivi des manifestations d'intérêt, réunions et documents — Soned Afrique.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F5FAF6",
+  "theme_color": "#0B3D1C",
+  "lang": "fr",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "id": "./",
+  "categories": ["business", "productivity"],
+  "display_override": ["standalone", "minimal-ui"],
+  "prefer_related_applications": false
+}

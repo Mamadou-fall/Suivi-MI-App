@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Suivi MI</title>
+<meta name="theme-color" content="#0B3D1C">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+<script src="vendor/xlsx.full.min.js"></script>
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="vendor/exceljs.min.js"></script>
+<script src="vendor/jszip.min.js"></script>
+<script src="logo.js"></script>
+<script src="photo.js"></script>
+<script src="seed_data.js"></script>
+</head>
+<body>
+
+<!-- =================== ÉCRAN VERROUILLAGE =================== -->
+<div id="lockScreen" class="lock-screen">
+  <div class="lock-card">
+    <img class="lock-logo" alt="Suivi MI">
+    <h1>Suivi MI</h1>
+    <p class="lock-sub" id="lockSub">Entrez votre phrase d'accès</p>
+    <textarea id="lockInput" rows="2" placeholder="Votre phrase d'accès..." autocomplete="off"></textarea>
+    <button class="btn btn-primary btn-block" id="lockBtn">Entrer</button>
+    <p class="lock-error" id="lockError"></p>
+    <button class="link-btn" id="lockForgot">Phrase oubliée ? (espace développeur)</button>
+  </div>
+</div>
+
+<!-- =================== APP =================== -->
+<div id="app" class="app hidden">
+
+  <header class="topbar">
+    <div class="topbar-main">
+      <div class="brand">
+        <img class="brand-logo" alt="Suivi MI">
+        <div class="brand-text">
+          <b>Suivi MI</b>
+          <span id="greeting">Bonjour</span>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button class="icon-btn" id="voiceBtn" title="Lire à voix haute">🔊</button>
+        <button class="icon-btn" id="alertBtn" title="Alertes">🔔<span class="badge" id="alertCount"></span></button>
+      </div>
+    </div>
+    <div class="dev-badge">
+      <span class="dev-badge-shine" aria-hidden="true"></span>
+      <img class="credit-photo" alt="Mamadou Fall">
+      <b>Par Mamadou Fall</b>
+      <span class="dev-badge-sep">·</span>
+      <span id="devBadgeDate">—</span>
+    </div>
+  </header>
+
+  <main id="views">
+
+    <!-- ----- ACCUEIL ----- -->
+    <section class="view" id="view-accueil">
+      <h2 class="view-title">Accueil</h2>
+      <div class="clock-card">
+        <div class="clock-time" id="clockTime">--:--</div>
+        <div class="clock-date" id="clockDate">—</div>
+      </div>
+      <div id="homeAlerts" class="stack"></div>
+
+      <div class="card">
+        <div class="card-head"><b>Bilan rapide</b></div>
+        <div class="kpi-row" id="kpiRow"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><b>Dernières manifestations</b></div>
+        <div id="homeRecent" class="stack"></div>
+      </div>
+    </section>
+
+    <!-- ----- MANIFESTATIONS ----- -->
+    <section class="view hidden" id="view-manif">
+      <div class="view-head">
+        <h2 class="view-title">Manifestations</h2>
+        <button class="btn btn-primary btn-sm" id="manifAddBtn">+ Nouvelle</button>
+      </div>
+
+      <div class="toolbar">
+        <input type="search" id="manifSearch" placeholder="Rechercher...">
+        <select id="manifFilter">
+          <option value="">Tous statuts</option>
+          <option value="en_cours">En cours</option>
+          <option value="a_letude">À l'étude</option>
+          <option value="deja_envoyee">Déjà envoyée</option>
+          <option value="retenue">Retenue</option>
+          <option value="deposee">Déposée</option>
+          <option value="ecartee">Écartée</option>
+        </select>
+      </div>
+      <div class="toolbar">
+        <button class="btn btn-ghost btn-sm" id="manifImportBtn">📥 Importer un tableau</button>
+        <button class="btn btn-ghost btn-sm" id="manifExportBtn">📤 Exporter en Excel</button>
+        <button class="btn btn-ghost btn-sm" id="manifReadAllBtn">🔊 Lire ce tableau</button>
+        <input type="file" id="manifImportFile" accept=".xlsx,.xls,.csv" class="hidden">
+      </div>
+      <p class="muted" id="manifStats"></p>
+
+      <div id="manifList" class="stack"></div>
+    </section>
+
+    <!-- ----- RÉUNIONS ----- -->
+    <section class="view hidden" id="view-reunions">
+      <div class="view-head">
+        <h2 class="view-title">Réunions</h2>
+        <button class="btn btn-primary btn-sm" id="reunionAddBtn">+ Nouvelle ligne</button>
+      </div>
+      <div id="deptTabs" class="dept-tabs"></div>
+      <div class="toolbar">
+        <button class="btn btn-ghost btn-sm" id="reunionImportBtn">📥 Importer un tableau</button>
+        <button class="btn btn-ghost btn-sm" id="reunionExportBtn">💾 Enregistrer en Excel</button>
+        <button class="btn btn-ghost btn-sm" id="reunionNewTableBtn">🆕 Nouveau tableau (vierge)</button>
+        <button class="btn btn-ghost btn-sm" id="reunionVoiceAllBtn">🔊 Lire ce tableau</button>
+        <button class="btn btn-ghost btn-sm" id="reunionVoiceNextBtn">▶️ Lire le suivant</button>
+        <button class="btn btn-ghost btn-sm" id="reunionVoiceResetBtn">🔁 Réinitialiser la lecture</button>
+        <button class="btn btn-ghost btn-sm" id="reunionReportBtn">📄 Rapport PDF (mise en forme)</button>
+        <label class="muted" style="display:flex;align-items:center;gap:4px;font-size:12.5px">
+          <input type="checkbox" id="reunionLireToutToggle"> Tout lire
+        </label>
+        <label class="muted" style="display:flex;align-items:center;gap:4px;font-size:12.5px">
+          🔠 Taille du texte
+          <select id="reunionTextSizeSel">
+            <option value="normal">Normal</option>
+            <option value="large">Grand</option>
+            <option value="xlarge">Très grand</option>
+          </select>
+        </label>
+        <button class="btn btn-ghost btn-sm" id="reunionAddColBtn">➕ Colonne</button>
+        <button class="btn btn-ghost btn-sm" id="reunionMailBtn">✉️ Envoyer le tableau du jour</button>
+        <input type="file" id="reunionImportFile" accept=".xlsx,.xls,.csv" class="hidden">
+      </div>
+      <p class="muted" style="margin-top:-4px">🔊 lit par défaut juste le Titre MI et le Coordonnateur de chaque ligne — coche « Tout lire » pour une lecture complète. « Lire le suivant » lit une fiche à la fois et coche « Lu » toute seule, pour reprendre pile où on s'est arrêté en réunion ; « Réinitialiser la lecture » décoche tout pour recommencer.</p>
+      <p class="muted">💾 « Enregistrer en Excel » télécharge directement le tableau (ou le compte rendu, via « Générer un document ») — dépose ensuite ce fichier dans ton dossier Dropbox pour mettre à jour le tableau de suivi ; l'application ne peut pas s'y connecter toute seule.</p>
+      <p class="muted" id="reunionStats"></p>
+      <div class="reunion-table-wrap">
+        <table class="reunion-table" id="reunionTable">
+          <thead id="reunionTableHead"></thead>
+          <tbody id="reunionTableBody"></tbody>
+        </table>
+      </div>
+      <p class="muted" id="reunionEmptyMsg" style="display:none">Aucune réunion pour ce département pour l'instant — clique sur « + Nouvelle ligne ».</p>
+    </section>
+
+    <!-- ----- DOCUMENTS ----- -->
+    <section class="view hidden" id="view-docs">
+      <h2 class="view-title">Documents</h2>
+
+      <div class="card">
+        <div class="card-head"><b>Que veux-tu faire ?</b></div>
+        <p class="muted">Un dépôt (mail/rapport à rédiger) ou un document signé (décharge) ? L'application t'amène directement à la bonne étape.</p>
+        <div class="row-btns">
+          <button class="btn btn-primary" id="wantDepotBtn">Un dépôt</button>
+          <button class="btn btn-primary" id="wantSigneBtn">Un document signé</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><b>Décharge</b></div>
+        <p class="muted">Reprend le vrai modèle papier de Soned Afrique. L'application pose d'abord quelques questions, puis le document est prêt à télécharger ou à imprimer directement — la signature en bas est celle du destinataire (le client), à insérer si tu l'as déjà scannée, sinon à faire signer à la main après impression.</p>
+        <button class="btn btn-outline btn-block" id="dechargeBtn">Générer une décharge</button>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><b>✉️ Quel mail veux-tu envoyer ?</b></div>
+        <p class="muted">L'application te propose les types de mail les plus courants, et prépare le texte pour toi.</p>
+        <button class="btn btn-primary btn-block" id="mailTypeBtn">Choisir un type de mail</button>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><b>Rédiger un document</b></div>
+        <p class="muted">Dépose un document de référence (ou colle un texte), choisis le type de mail/document, et obtiens un texte professionnel prêt — il ne reste qu'à changer titre et noms.</p>
+        <button class="btn btn-outline btn-block" id="docGenBtn">Générer un document</button>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><b>Reconnaissance intelligente</b></div>
+        <p class="muted">Dépose la photo d'une manifestation d'intérêt pour en extraire le titre, le partenaire, la date et le département, et savoir si c'est adapté à Soned.</p>
+        <button class="btn btn-outline btn-block" id="imgAnalyzeBtn">Analyser une image</button>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><b>Vérifier un document (détecteur)</b></div>
+        <p class="muted">Avant d'envoyer un rapport reçu, vérifie qu'il ne manque pas de signature et qu'il n'y a pas d'erreur. L'application prépare la question, à toi de l'ouvrir avec Claude et de joindre le document.</p>
+        <button class="btn btn-outline btn-block" id="docCheckBtn">Vérifier un document</button>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><b>Je ne comprends pas une phrase</b></div>
+        <p class="muted">Colle une phrase reçue par mail (ou autre) que tu ne comprends pas bien — l'application prépare la question pour Claude.</p>
+        <button class="btn btn-outline btn-block" id="clarifyBtn">Clarifier une phrase</button>
+      </div>
+
+      <div id="docsHistory" class="stack"></div>
+    </section>
+
+    <!-- ----- TÂCHES ----- -->
+    <section class="view hidden" id="view-taches">
+      <h2 class="view-title">Tâches</h2>
+      <p class="muted">Ajoute tes tâches toi-même — l'application te les rappelle (sur l'accueil) dès que leur date arrive.</p>
+      <button class="btn btn-primary btn-block" id="tacheAddBtn">➕ Nouvelle tâche</button>
+      <div id="tachesManuellesList" class="stack" style="margin-top:10px"></div>
+
+      <h3 class="view-title" id="tachesAutoHead" style="font-size:16px;margin-top:18px">Suggestions automatiques</h3>
+      <p class="muted">À partir de tes dossiers et réunions — pour ne rien oublier.</p>
+      <div id="tachesAutoList" class="stack"></div>
+      <p class="muted" id="tachesEmptyMsg" style="display:none">Rien à signaler pour l'instant — tout est à jour.</p>
+    </section>
+
+    <!-- ----- NOTES ----- -->
+    <section class="view hidden" id="view-notes">
+      <div class="view-head">
+        <h2 class="view-title">Notes</h2>
+        <button class="btn btn-primary btn-sm" id="noteAddBtn">+ Nouvelle</button>
+      </div>
+      <div id="noteList" class="stack"></div>
+    </section>
+
+    <!-- ----- PLUS ----- -->
+    <section class="view hidden" id="view-plus">
+      <h2 class="view-title">Plus</h2>
+
+      <div class="card">
+        <div class="card-head"><b>🔎 Recherche</b></div>
+        <p class="muted">Abonnement Le Soleil : l'application ne peut pas se connecter à ta place en toute sécurité (aucun mot de passe n'est enregistré ici). Le lien ci-dessous ouvre le site, connecte-toi ensuite normalement.</p>
+        <div id="searchLinks" class="stack"></div>
+        <div class="row-btns" style="margin-top:8px">
+          <button class="btn btn-outline btn-sm" id="searchAddLinkBtn">+ Ajouter mon lien</button>
+          <button class="btn btn-primary btn-sm" id="searchClaudeBtn">Ouvrir Claude avec une question</button>
+        </div>
+        <button class="btn btn-outline btn-block" id="searchCaptureBtn" style="margin-top:8px">📸 Enregistrer une offre (capture d'écran)</button>
+        <p class="muted" style="margin-top:6px">L'image s'attache au dossier, mais ne change pas son statut tout seul — c'est toujours toi qui choisis le statut (à l'étude, en cours, déposée...). Quand tu envoies cette offre à un département par mail (via « Générer un document »), le destinataire se règle automatiquement : chef + employés du département en destinataire, ta responsable et les 3 autres chefs en copie (sécurité en cas d'erreur de département).</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><b>🗄️ Base de données (anciens dossiers)</b></div>
+        <p class="muted">Pour garder trace d'anciens MI, AMI ou recherches qui ne sont plus suivis activement — une petite archive consultable, séparée du suivi Manifestations.</p>
+        <input id="archiveSearch" placeholder="Rechercher par titre, type, partenaire...">
+        <div class="row-btns" style="margin-top:8px">
+          <button class="btn btn-outline" id="archiveAddBtn">➕ Ajouter</button>
+          <button class="btn btn-outline" id="archivePrintBtn">🖨️ Imprimer le rapport</button>
+        </div>
+        <div id="archiveList" class="stack" style="margin-top:10px"></div>
+        <p class="muted" id="archiveEmptyMsg" style="display:none">Aucun dossier archivé pour l'instant.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><b>📊 Bilan</b></div>
+        <div class="kpi-row" id="kpiRow2"></div>
+        <button class="btn btn-outline btn-block" id="bilanExportBtn">Exporter le bilan (CSV)</button>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><b>📜 Récapitulatif</b></div>
+        <p class="muted">L'avancement de tout ce qui a été fait, dossier par dossier, pour garder une trace visible.</p>
+        <div id="journalList" class="stack"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><b>⚙️ Réglages</b></div>
+        <div class="setting-row">
+          <div><b>Alertes</b><div class="muted">Notifications avant un dépôt ou une réunion</div></div>
+          <label class="switch"><input type="checkbox" id="alertsToggle"><span class="slider"></span></label>
+        </div>
+        <div class="setting-row">
+          <div><b>Délai de l'alerte</b><div class="muted">Jours avant le dépôt</div></div>
+          <input type="number" id="alertDays" min="1" max="30" value="5" class="num-input">
+        </div>
+        <div class="setting-row">
+          <div><b>👥 Équipe par département</b><div class="muted">Chef et employés de chaque département — utilisés pour adresser automatiquement tes mails</div></div>
+          <button class="btn btn-outline btn-sm" id="teamManageBtn">Gérer</button>
+        </div>
+        <div class="setting-row">
+          <div><b>👩‍💼 Ma responsable</b><div class="muted">Mise en copie automatiquement sur les mails envoyés aux départements, pour garder une trace</div></div>
+          <button class="btn btn-outline btn-sm" id="cheffeManageBtn">Gérer</button>
+        </div>
+        <div class="setting-row">
+          <div><b>✉️ Mon adresse mail</b><div class="muted">Celle qui doit apparaître sur les documents et mails — utile quand on en a plusieurs</div></div>
+          <button class="btn btn-outline btn-sm" id="monEmailManageBtn">Gérer</button>
+        </div>
+        <div class="setting-row">
+          <div><b>Signature par défaut</b><div class="muted">Importée une fois, réutilisée automatiquement</div></div>
+          <div class="row-btns">
+            <button class="btn btn-outline btn-sm" id="sigDefaultSetBtn">Importer</button>
+            <button class="btn btn-outline btn-sm" id="sigDefaultClearBtn">Retirer</button>
+          </div>
+          <input type="file" id="sigDefaultFile" accept="image/*" class="hidden">
+        </div>
+        <div class="setting-row">
+          <div><b>Phrase d'accès</b><div class="muted">Change ta phrase de connexion</div></div>
+          <button class="btn btn-outline btn-sm" id="changePhraseBtn">Modifier</button>
+        </div>
+        <div class="setting-row">
+          <div><b>Espace développeur</b><div class="muted">Vérifier cet appareil</div></div>
+          <button class="btn btn-outline btn-sm" id="devSpaceBtn">Ouvrir</button>
+        </div>
+        <div class="setting-row sync-row">
+          <div>
+            <b>🔄 Synchroniser entre appareils</b>
+            <div class="muted">Pas de connexion automatique entre ton téléphone et ton ordinateur (aucun des deux n'a de serveur) — mais en 2 étapes tu peux mettre l'un à jour avec les données de l'autre :</div>
+            <div class="muted" style="margin-top:6px">1. Sur l'appareil à jour : <b>Exporter</b>, puis envoie-toi le fichier (mail, Drive, clé USB, Bluetooth...).<br>2. Sur l'autre appareil : ouvre ce fichier puis <b>Importer</b>.</div>
+          </div>
+          <div class="row-btns" style="margin-top:10px">
+            <button class="btn btn-primary btn-sm" id="backupExportBtn">Exporter mes données</button>
+            <button class="btn btn-outline btn-sm" id="backupImportBtn">Importer un fichier</button>
+          </div>
+          <input type="file" id="backupImportFile" accept=".json" class="hidden">
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <nav class="bottomnav">
+    <button class="nav-btn active" data-view="accueil"><span class="nav-ic">🏠</span>Accueil</button>
+    <button class="nav-btn" data-view="manif"><span class="nav-ic">📋</span>Manifestations</button>
+    <button class="nav-btn" data-view="reunions"><span class="nav-ic">🗓️</span>Réunions</button>
+    <button class="nav-btn" data-view="taches"><span class="nav-ic">✅</span>Tâches</button>
+    <button class="nav-btn" data-view="docs"><span class="nav-ic">📄</span>Documents</button>
+    <button class="nav-btn" data-view="notes"><span class="nav-ic">📝</span>Notes</button>
+    <button class="nav-btn" data-view="plus"><span class="nav-ic">⋯</span>Plus</button>
+  </nav>
+</div>
+
+<!-- =================== MODALE GÉNÉRIQUE =================== -->
+<div id="modalBack" class="modal-back hidden">
+  <div class="modal-box" id="modalBox"></div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
